@@ -809,6 +809,33 @@ const database = {
     }));
   },
 
+  // Single-query feed for the notification bell: joins lead names in SQL
+  // (previously one getLeads() per notification = thousands of queries per poll).
+  getNotificationFeed: async (userId, limit = 100) => {
+    const result = await query(
+      `SELECT n.*, l.name AS lead_name
+         FROM notifications n
+         LEFT JOIN leads l ON l.id = n.lead_id AND l.deleted_at IS NULL
+        WHERE n.user_id = $1
+        ORDER BY n.created_at DESC
+        LIMIT $2`,
+      [Number(userId), Number(limit)]
+    );
+    return result.rows.map(row => ({
+      ...row,
+      lead_name: row.lead_name || undefined,
+      read: row.read === true || row.read === 1
+    }));
+  },
+
+  countUnreadNotifications: async (userId) => {
+    const result = await query(
+      'SELECT COUNT(*)::int AS count FROM notifications WHERE user_id = $1 AND read = false',
+      [Number(userId)]
+    );
+    return result.rows[0].count;
+  },
+
   createNotification: async (notificationData) => {
     const id = await getNextId('notifications_id_seq');
     const now = new Date().toISOString();
@@ -1278,6 +1305,8 @@ const database = {
          ON notifications(lead_id)`,
       `CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_notifications_user_id
          ON notifications(user_id)`,
+      `CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_notifications_user_created
+         ON notifications(user_id, created_at DESC)`,
       `CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_notifications_type_lead
          ON notifications(type, lead_id) WHERE type = 'lead_assigned'`,
       // Clients — used in dashboard and staff detail views

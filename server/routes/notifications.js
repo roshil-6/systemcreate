@@ -8,22 +8,8 @@ const router = express.Router();
 router.get('/', authenticate, async (req, res) => {
   try {
     const userId = req.user.id;
-    const notifications = await db.getNotifications({ user_id: userId });
-    
-    // Add lead name if available
-    const notificationsWithDetails = await Promise.all(notifications.map(async notification => {
-      const notificationData = { ...notification };
-      if (notification.lead_id) {
-        const leads = await db.getLeads({ id: notification.lead_id });
-        const lead = leads[0];
-        if (lead) {
-          notificationData.lead_name = lead.name;
-        }
-      }
-      return notificationData;
-    }));
-    
-    res.json(notificationsWithDetails);
+    const notifications = await db.getNotificationFeed(userId, 100);
+    res.json(notifications);
   } catch (error) {
     console.error('Get notifications error:', error);
     res.status(500).json({ error: 'Server error', details: error.message });
@@ -34,8 +20,8 @@ router.get('/', authenticate, async (req, res) => {
 router.get('/unread/count', authenticate, async (req, res) => {
   try {
     const userId = req.user.id;
-    const unreadNotifications = await db.getNotifications({ user_id: userId, read: false });
-    res.json({ count: unreadNotifications.length });
+    const count = await db.countUnreadNotifications(userId);
+    res.json({ count });
   } catch (error) {
     console.error('Get unread count error:', error);
     res.status(500).json({ error: 'Server error', details: error.message });
