@@ -392,13 +392,9 @@ const LeadDetail = () => {
       const cachedState = sessionStorage.getItem('leadsPageState');
       if (cachedState) {
         const state = JSON.parse(cachedState);
-        const params = new URLSearchParams();
-        if (state.search) params.append('search', state.search);
-        if (state.phoneSearch) params.append('phone', state.phoneSearch);
-        if (state.statusFilter) params.append('status', state.statusFilter);
-        if (state.assignedStaffFilter) params.append('assigned_staff_id', state.assignedStaffFilter);
-        if (state.viewType && state.viewType !== 'all') params.append('viewType', state.viewType);
-
+        // Return to the exact list (all filters + sort) the lead was opened from
+        const params = new URLSearchParams(state.queryString || '');
+        params.delete('showHistory');
         const queryString = params.toString();
         navigate(`/leads${queryString ? `?${queryString}` : ''}`);
         return;

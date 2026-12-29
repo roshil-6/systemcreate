@@ -24,6 +24,9 @@ const Leads = () => {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const [leads, setLeads] = useState([]);
+  // URL query string the rows in `leads` were loaded for (used to restore the list after opening a lead)
+  const [leadsQuery, setLeadsQuery] = useState('');
+  const latestFetchRef = useRef(0);
   const [loading, setLoading] = useState(true);
   const [staffList, setStaffList] = useState([]);
   const [selectedLeadIds, setSelectedLeadIds] = useState([]);
@@ -142,17 +145,11 @@ const Leads = () => {
         // Don't restore from cache when URL has follow-up or other special filters - always fetch fresh
         const hasFollowUpFilter = !!urlFollowUp || !!urlFollowUpOverdue || urlCreatedToday || !!urlLeadSourceType;
 
-        // Only restore if the filters match the URL filters to avoid stale data on new searches
-        if (!hasFollowUpFilter && !hasDeepLinkFrom && isRecent && state.search === search && state.statusFilter === statusFilter &&
-          state.phoneSearch === phoneSearch && state.assignedStaffFilter === assignedStaffFilter &&
-          state.viewType === viewType && state.dateFrom === dateFrom && state.dateTo === dateTo &&
-          (state.createdMonth || '') === (createdMonth || '') &&
-          (state.selectedCreatedOn || '') === (selectedCreatedOn || '') &&
-          (state.nameStarts || '') === (nameStarts || '') &&
-          (state.priorityFilter || '') === (priorityFilter || '') &&
-          (state.sortBy || 'created_desc') === (sortBy || 'created_desc')) {
+        // Only restore rows that were loaded for exactly this URL (filters + sort)
+        if (!hasFollowUpFilter && !hasDeepLinkFrom && isRecent && state.queryString === searchParams.toString()) {
 
           setLeads(state.leads);
+          setLeadsQuery(state.queryString);
           setOffset(state.offset);
           setTotalCount(state.totalCount);
           setLoading(false); // Stop the spinner since we successfully restored data
@@ -173,7 +170,7 @@ const Leads = () => {
       setOffset(0);
       fetchLeads(true);
     }
-  }, [statusFilter, search, phoneSearch, assignedStaffFilter, viewType, createdMonth, selectedCreatedOn, nameStarts, priorityFilter, searchParams]);
+  }, [searchParams]);
 
   // Bulletproof scroll restoration via element ID
   React.useLayoutEffect(() => {
@@ -232,6 +229,7 @@ const Leads = () => {
 
         sessionStorage.setItem('leadsPageState', JSON.stringify({
           ...existing,
+          queryString: leadsQuery,
           leads,
           offset,
           totalCount,
@@ -257,7 +255,7 @@ const Leads = () => {
     return () => {
       saveState();
     };
-  }, [leads, offset, totalCount, search, statusFilter, phoneSearch, assignedStaffFilter, viewType, dateFrom, dateTo, createdMonth, selectedCreatedOn, nameStarts, priorityFilter, sortBy]);
+  }, [leads, leadsQuery, offset, totalCount, search, statusFilter, phoneSearch, assignedStaffFilter, viewType, dateFrom, dateTo, createdMonth, selectedCreatedOn, nameStarts, priorityFilter, sortBy]);
 
   useEffect(() => {
     if (user?.role === 'ADMIN' || user?.role === 'SALES_TEAM_HEAD' || user?.role === 'SALES_TEAM' || user?.role === 'PROCESSING' || user?.role === 'STAFF' || user?.role === 'HR') {
@@ -299,6 +297,7 @@ const Leads = () => {
   }, [assigningLeadId]);
 
   const fetchLeads = async (reset = false) => {
+    const fetchId = ++latestFetchRef.current;
     try {
       if (reset) {
         setLoading(true);
@@ -353,6 +352,9 @@ const Leads = () => {
         headers: { Authorization: `Bearer ${token}` }
       });
 
+      // Filters changed while this was loading — a newer request owns the list now
+      if (fetchId !== latestFetchRef.current) return;
+
       const { leads: leadsData, totalCount: serverTotal } = response.data;
 
       // DO NOT sort alphabetically. Rely on the backend's date-based sorting 
@@ -361,6 +363,7 @@ const Leads = () => {
 
       if (reset) {
         setLeads(newLeads);
+        setLeadsQuery(searchParams.toString());
       } else {
         setLeads(prev => [...prev, ...newLeads]);
       }
@@ -372,8 +375,10 @@ const Leads = () => {
         logout();
       }
     } finally {
-      setLoading(false);
-      setLoadingMore(false);
+      if (fetchId === latestFetchRef.current) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
     }
   };
 
@@ -385,6 +390,7 @@ const Leads = () => {
   };
 
   const fetchLeadsByOffset = async (newOffset) => {
+    const listFetchId = latestFetchRef.current;
     try {
       setLoadingMore(true);
       const token = localStorage.getItem('token');
@@ -435,6 +441,9 @@ const Leads = () => {
       const { leads: leadsData, totalCount: serverTotal } = response.data;
       const newLeads = leadsData || []; // No alphabetical sorting
 
+      // Filters changed while this page was loading — don't append rows from the old list
+      if (listFetchId !== latestFetchRef.current) return;
+
       setLeads(prev => {
         // Avoid duplicates if user clicks twice fast
         const existingIds = new Set(prev.map(l => l.id));
@@ -454,6 +463,7 @@ const Leads = () => {
     if (leads.length > 0) {
       const container = document.querySelector('.leads-table-container');
       sessionStorage.setItem('leadsPageState', JSON.stringify({
+        queryString: leadsQuery,
         leads,
         offset,
         totalCount,
