@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import GoldenLinesBackground from './GoldenLinesBackground';
 import Notifications from './Notifications';
+import { canAccessProcessingLog } from '../utils/processingLog';
 import './Layout.css';
 import { FiHome, FiUsers, FiClock, FiPlus, FiLogOut, FiSettings, FiUpload, FiMail, FiFileText, FiBriefcase } from 'react-icons/fi';
 
@@ -209,6 +210,17 @@ const Layout = ({ children }) => {
                 <FiUsers className="nav-icon" />
                 <span>Clients</span>
               </Link>
+
+              {canAccessProcessingLog(user) && (
+                <Link
+                  to="/processing-log"
+                  className={`nav-item ${isActive('/processing-log') ? 'active' : ''}`}
+                  aria-current={isActive('/processing-log') ? 'page' : undefined}
+                >
+                  <FiFileText className="nav-icon" />
+                  <span>Processing Log</span>
+                </Link>
+              )}
 
               {(user?.role === 'ADMIN' ||
                 user?.role === 'SALES_TEAM_HEAD' ||

@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../config/database');
 const { authenticate } = require('../middleware/auth');
+const { getProcessingLogAccessSafe } = require('../utils/processingLogAccess');
 
 const router = express.Router();
 
@@ -67,6 +68,7 @@ router.post('/login', async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        processing_log_access: await getProcessingLogAccessSafe(user),
       },
     });
   } catch (error) {
@@ -86,6 +88,7 @@ router.get('/me', authenticate, async (req, res) => {
     name: req.user.name,
     email: req.user.email,
     role: req.user.role,
+    processing_log_access: await getProcessingLogAccessSafe(req.user),
   });
 });
 

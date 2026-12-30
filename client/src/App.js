@@ -16,6 +16,7 @@ import Layout from './components/Layout';
 import StaffList from './pages/HR/StaffList';
 import StaffDocumentView from './pages/HR/StaffDocumentView';
 import HRDashboard from './pages/HR/HRDashboard';
+import ProcessingLog from './pages/ProcessingLog';
 import RoleRoute from './components/RoleRoute';
 import { useAuth } from './context/AuthContext';
 
@@ -127,6 +128,17 @@ function App() {
                     <Clients />
                   </AppLayout>
                 </RoleRoute>
+              </PrivateRoute>
+            }
+          />
+
+          <Route
+            path="/processing-log/:clientId?"
+            element={
+              <PrivateRoute>
+                <AppLayout>
+                  <ProcessingLog />
+                </AppLayout>
               </PrivateRoute>
             }
           />

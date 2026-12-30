@@ -25,6 +25,7 @@ const usersRoutes = require('./routes/users');
 const notificationsRoutes = require('./routes/notifications');
 const emailTemplatesRoutes = require('./routes/emailTemplates');
 const hrRoutes = require('./routes/hr');
+const processingLogRoutes = require('./routes/processingLog');
 const db = require('./config/database');
 const { startEmailScheduler } = require('./services/emailScheduler');
 const fixCompletedActionsType = require('./scripts/fixCompletedActionsType');
@@ -146,6 +147,7 @@ app.use('/api/users', usersRoutes);
 app.use('/api/notifications', notificationsRoutes);
 app.use('/api/email-templates', emailTemplatesRoutes);
 app.use('/api/hr', hrRoutes);
+app.use('/api/processing-log', processingLogRoutes);
 
 // Error handling middleware
 app.use((err, req, res, next) => {

@@ -1276,6 +1276,30 @@ const database = {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS assignable_for_leads BOOLEAN DEFAULT FALSE;
     `);
 
+    // Processing team activity log. Non-fatal so a failure here cannot stop the whole CRM starting.
+    try {
+      await query(`
+        CREATE TABLE IF NOT EXISTS processing_activity_log (
+          id SERIAL PRIMARY KEY,
+          client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+          stage TEXT NOT NULL,
+          contact_type TEXT,
+          note TEXT,
+          created_by INTEGER,
+          created_by_name TEXT,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          updated_at TIMESTAMPTZ,
+          updated_by_name TEXT
+        )
+      `);
+      await query(`
+        CREATE INDEX IF NOT EXISTS idx_processing_log_client
+          ON processing_activity_log(client_id, id DESC)
+      `);
+    } catch (err) {
+      console.error('⚠️ Could not create processing_activity_log:', err.message);
+    }
+
     // -----------------------------------------------------------------------
     // PERFORMANCE: Create all missing indexes.
     // Using CONCURRENTLY so existing queries aren't blocked during index build.
